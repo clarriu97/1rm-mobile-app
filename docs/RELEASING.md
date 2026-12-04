@@ -19,8 +19,10 @@ same result every time. The e2e flows do use devices, and on GitHub's shared
 machines the simulator or emulator sometimes fails to attach to the app before
 the first test runs ("The log reader failed unexpectedly", "Failed to start
 Dart Development Service"). That happens to about half the iOS jobs and says
-nothing about the code; locally it hasn't happened once. `tool/ci.sh` retries
-such a run once (a failure after a test has run is never retried). Keeping the
+nothing about the code; locally it hasn't happened once. Xcode can also be
+too slow to give its build settings ("No Xcode build settings have been
+found") on a busy runner. `tool/ci.sh` retries such a run once (a failure
+after a test has run, or a compile error, is never retried). Keeping the
 e2e flows off pull requests takes that noise, and ~12 minutes, off every
 merge, while the local gate still guarantees they passed.
 

@@ -65,6 +65,10 @@ E2E_TIMEOUT=${E2E_TIMEOUT:-1500}
 # stuck attaching to the app.
 STALL_TIMEOUT=${STALL_TIMEOUT:-120}
 
+# A local emulator boots in about a minute cold. One that isn't up by then
+# is stuck at boot and would otherwise stall `tool/ci.sh all` for good.
+ANDROID_BOOT_TIMEOUT=${ANDROID_BOOT_TIMEOUT:-300}
+
 step() { printf '\n\033[1;33m▶ %s\033[0m\n' "$*"; }
 
 lint() {
@@ -325,11 +329,26 @@ android_device() {
   adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }'
 }
 
+# Runs adb, killing it after 10 s: against a device that is still booting
+# or offline, `adb shell` can block forever.
+adb_bounded() {
+  local pid killer status=0
+  adb "$@" &
+  pid=$!
+  (sleep 10 && kill "$pid") >/dev/null 2>&1 &
+  killer=$!
+  wait "$pid" || status=$?
+  kill "$killer" 2>/dev/null || true
+  return "$status"
+}
+
 # Prints a running Android device, starting an emulator (the first AVD whose
 # name contains "1rm", else the first one) when none is running. Prints
-# nothing when there is no emulator to start.
+# nothing when there is no emulator to start. Fails, and stops the emulator
+# it started, when that emulator exits or isn't booted in
+# ANDROID_BOOT_TIMEOUT seconds.
 boot_android() {
-  local device avd _
+  local device avd pid deadline
   device=$(android_device)
   if [[ -z "$device" ]] && command -v emulator >/dev/null; then
     avd=$(emulator -list-avds 2>/dev/null | grep -i 1rm | head -1 || true)
@@ -337,9 +356,18 @@ boot_android() {
     if [[ -n "$avd" ]]; then
       echo "Starting Android emulator $avd..." >&2
       emulator -avd "$avd" -no-window -no-audio -no-boot-anim -no-snapshot-save >/dev/null 2>&1 &
-      adb wait-for-device
-      for _ in $(seq 90); do
-        [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] && break
+      pid=$!
+      deadline=$((SECONDS + ANDROID_BOOT_TIMEOUT))
+      until [[ "$(adb_bounded shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+          echo "The Android emulator $avd exited while booting." >&2
+          return 1
+        fi
+        if ((SECONDS > deadline)); then
+          kill "$pid" 2>/dev/null || true
+          echo "The Android emulator $avd did not boot in ${ANDROID_BOOT_TIMEOUT}s; cold-boot it from Android Studio → Device Manager." >&2
+          return 1
+        fi
         sleep 2
       done
       device=$(android_device)
@@ -357,7 +385,7 @@ android_available() {
 e2e_android() {
   local device was_running status=0
   was_running=$(android_device)
-  device=$(boot_android)
+  device=$(boot_android) || return 1
   if [[ -z "$device" ]]; then
     echo "No Android emulator available: create one in Android Studio → Device Manager." >&2
     return 1
@@ -422,7 +450,7 @@ android_find() {
 smoke_android_release() {
   local device was_running app=$ANDROID_APP status=0 at
   was_running=$(android_device)
-  device=$(boot_android)
+  device=$(boot_android) || return 1
   if [[ -z "$device" ]]; then
     echo "No Android emulator available." >&2
     return 1

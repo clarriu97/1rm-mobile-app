@@ -107,13 +107,33 @@ Future<void> typeInto(WidgetTester tester, String key, String text) async {
   if (field.evaluate().isEmpty) {
     await tester.scrollUntilVisible(field, -200, scrollable: _mainList);
   }
-  // Focus it with a tap first, as a user does: after the keyboard was
-  // closed, enterText alone does not reconnect the text input.
-  await tester.tap(field);
-  await tester.pumpAndSettle();
-  await tester.enterText(field, text);
+  await typeText(tester, field, text);
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pumpAndSettle();
+}
+
+/// Types [text] into [field] as the keyboard would, and checks it landed.
+///
+/// `tester.enterText` only opens the field's input connection when
+/// `binding.focusedEditable` changes, and in integration tests nothing resets
+/// it when the connection closes (`TestTextInput` isn't registered): typing
+/// into a field again after its keyboard closed was silently dropped now and
+/// then (#94). Clearing it makes every entry ask for the keyboard.
+Future<void> typeText(WidgetTester tester, Finder field, String text) async {
+  tester.binding.focusedEditable = null;
+  await tester.enterText(field, text);
+  final editable = tester.state<EditableTextState>(
+    find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+      matchRoot: true,
+    ),
+  );
+  expect(
+    editable.textEditingValue.text,
+    text,
+    reason: 'what was typed into $field',
+  );
 }
 
 Future<void> tapText(WidgetTester tester, String text) =>
@@ -155,8 +175,8 @@ Future<void> logEntry(
 }) async {
   await tapKey(tester, 'add-entry-button');
   final fields = find.byType(TextFormField);
-  await tester.enterText(fields.at(0), weight);
-  await tester.enterText(fields.at(1), reps);
+  await typeText(tester, fields.at(0), weight);
+  await typeText(tester, fields.at(1), reps);
   await tester.pumpAndSettle();
   await tapKey(tester, 'save-entry-button');
 }

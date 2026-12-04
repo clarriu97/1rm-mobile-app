@@ -21,7 +21,7 @@ void historyFlows() {
     await tester.tap(find.text(t.set(weight(tester, 80), 5)));
     await tester.pumpAndSettle();
     expect(find.text(t.editEntry), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).at(1), '8');
+    await typeText(tester, find.byType(TextFormField).at(1), '8');
     await tapKey(tester, 'save-entry-button');
     expect(find.text(t.set(weight(tester, 80), 8)), findsOneWidget);
     expect(find.text(t.oneRmValue(weight(tester, 101.3))), findsOneWidget);

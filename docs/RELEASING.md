@@ -208,8 +208,10 @@ turn every release red.
 Open the run, look at which device and which step failed:
 
 - **"e2e infrastructure failure … on attempt 2"**: the device failed to attach
-  twice in a row. Re-run the job; if it keeps happening, look at the runner
-  image or the Flutter version.
+  twice in a row. On Android the job keeps what the device was doing when it
+  hung (artifact `e2e-android-<api>`: processes, windows, storage, logcat,
+  screenshot). Re-run the job; if it keeps happening, look there, at the
+  runner image or at the Flutter version.
 - **A failing test** (❌ with a test name): a real regression that slipped past
   the local gate, most likely Android-only if the Mac has no emulator. Fix it
   in the next pull request with a test that reproduces it.

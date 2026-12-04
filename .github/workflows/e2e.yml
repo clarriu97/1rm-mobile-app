@@ -141,6 +141,24 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      # Now and then API 24's package manager never receives an APK that adb
+      # streams into it, and the install hangs until the job fails (#89);
+      # pushing it first and installing from the device never hung. Flutter
+      # has no option for it, but it runs cmdline-tools/adb before
+      # platform-tools/adb, so this wrapper adds --no-streaming to installs.
+      - name: Install APKs without streaming
+        run: |
+          cat >"$ANDROID_HOME/cmdline-tools/adb" <<EOF
+          #!/usr/bin/env bash
+          args=()
+          for arg in "\$@"; do
+            args+=("\$arg")
+            if [[ "\$arg" == install ]]; then args+=(--no-streaming); fi
+          done
+          exec "$ANDROID_HOME/platform-tools/adb" "\${args[@]}"
+          EOF
+          chmod +x "$ANDROID_HOME/cmdline-tools/adb"
+
       # A snapshot only loads on the emulator version that saved it; on any
       # other the emulator cold-boots the cached disk.
       - name: Emulator version

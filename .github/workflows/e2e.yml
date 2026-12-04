@@ -199,6 +199,13 @@ jobs:
           script: tool/ci.sh e2e-android${{ matrix.release-smoke && ' && tool/ci.sh smoke-android-release' || '' }}
 
       - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-android-${{ matrix.api-level }}
+          path: build/e2e-android/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
         if: failure() && matrix.release-smoke
         with:
           name: smoke-android-release

@@ -44,6 +44,10 @@ DEBUG_INFO=build/debug-info
 # activity and window state, logcat.
 SMOKE_EVIDENCE=build/smoke-android
 
+# What run_e2e keeps when a run on Android hangs: devices, processes,
+# storage, windows, logcat and a screenshot, per attempt.
+E2E_EVIDENCE=build/e2e-android
+
 ANDROID_APP=dev.larri.onerm
 
 # Set by e2e_android: the API level it ran on.
@@ -204,6 +208,9 @@ run_e2e() {
         hung="still running after ${E2E_TIMEOUT}s"
       fi
       if [[ -n "$hung" ]]; then
+        if command -v adb >/dev/null && adb_bounded -s "$device" get-state >/dev/null 2>&1; then
+          android_hang_evidence "$device" "$E2E_EVIDENCE/attempt-$attempt"
+        fi
         pkill -TERM -P "$pid" 2>/dev/null || true
         kill -TERM "$pid" 2>/dev/null || true
         break
@@ -235,6 +242,18 @@ run_e2e() {
     echo "⚠︎ e2e infrastructure failure ($hung) on attempt $attempt." >&2
   done
   return 1
+}
+
+android_hang_evidence() {
+  local device=$1 dir=$2
+  mkdir -p "$dir"
+  adb devices -l >"$dir/devices.txt" 2>&1 || true
+  adb_bounded -s "$device" shell ps >"$dir/ps.txt" 2>&1 || true
+  adb_bounded -s "$device" shell df >"$dir/df.txt" 2>&1 || true
+  adb_bounded -s "$device" shell dumpsys window windows >"$dir/windows.txt" 2>&1 || true
+  adb_bounded -s "$device" logcat -d >"$dir/logcat.txt" 2>&1 || true
+  adb_bounded -s "$device" exec-out screencap -p >"$dir/screen.png" 2>/dev/null || true
+  echo "Evidence of the hang kept in $dir." >&2
 }
 
 # Newest available simulator whose name matches the size's pattern:
@@ -398,6 +417,7 @@ e2e_android() {
   done
   ANDROID_API=$(adb -s "$device" shell getprop ro.build.version.sdk | tr -d '\r')
   step "e2e on Android $device (API $ANDROID_API)"
+  rm -rf "$E2E_EVIDENCE"
   run_e2e "$device" || status=$?
   # Stop the emulator this run started; leave one you had open.
   if [[ -z "$was_running" ]]; then

@@ -22,7 +22,8 @@ void manageExercisesFlows() {
 
     await typeInto(tester, 'exercise-search', '');
     await tapKey(tester, 'new-exercise-button');
-    await tester.enterText(
+    await typeText(
+      tester,
       find.byKey(const Key('new-exercise-name')),
       'Zercher Squat',
     );
@@ -51,7 +52,8 @@ void manageExercisesFlows() {
 
     await tapKey(tester, 'manage-exercises-button');
     await tapKey(tester, 'new-exercise-button');
-    await tester.enterText(
+    await typeText(
+      tester,
       find.byKey(const Key('new-exercise-name')),
       'Zercer Squat',
     );
@@ -65,7 +67,8 @@ void manageExercisesFlows() {
     await scrollTo(tester, edit);
     await tester.tap(edit);
     await tester.pumpAndSettle();
-    await tester.enterText(
+    await typeText(
+      tester,
       find.byKey(const Key('edit-exercise-name')),
       'Zercher Squat',
     );
